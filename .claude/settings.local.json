@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(supabase:*)",
+      "Bash(cd \"/c/Users/Maria Luisa Yepes/tcs-app\" && npm run dev 2>&1)"
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { supabase } from "../lib/supabase";
 
 const VARIABLES = [
   // ESTRATÉGICO (sin: Madurez digital, Frecuencia cambios catálogo)
@@ -73,14 +74,6 @@ function prof(score) {
   if (score < 34) return { label: "Liviano",  color: "#16a34a", bg: "#f0fdf4", border: "#86efac", emoji: "🟢" };
   if (score < 67) return { label: "Moderado", color: "#d97706", bg: "#fffbeb", border: "#fcd34d", emoji: "🟡" };
   return              { label: "Pesado",   color: "#dc2626", bg: "#fef2f2", border: "#fca5a5", emoji: "🔴" };
-}
-
-async function loadSellers() {
-  try { const r = await window.storage.get("tcs_sellers"); return r ? JSON.parse(r.value) : []; }
-  catch { return []; }
-}
-async function saveSellers(s) {
-  try { await window.storage.set("tcs_sellers", JSON.stringify(s)); } catch {}
 }
 
 function Bar({ value, max, color }) {
@@ -362,23 +355,38 @@ export default function App() {
   const [search, setSearch]           = useState("");
   const [countryFilter, setCountryFilter] = useState("ALL");
 
-  useEffect(() => { loadSellers().then(d => { setSellers(d); setReady(true); }); }, []);
+  useEffect(() => {
+    supabase.from("sellers").select("*").then(({ data }) => {
+      setSellers(data || []);
+      setReady(true);
+    });
+  }, []);
 
   async function save(data) {
-    const updated = editing?.id
-      ? sellers.map(s => s.id === editing.id ? { ...s, ...data } : s)
-      : [...sellers, { ...data, id: Date.now().toString() }];
-    setSellers(updated);
-    await saveSellers(updated);
+    if (editing?.id) {
+      const { data: updated } = await supabase
+        .from("sellers")
+        .update(data)
+        .eq("id", editing.id)
+        .select()
+        .single();
+      setSellers(sellers.map(s => s.id === editing.id ? updated : s));
+    } else {
+      const { data: inserted } = await supabase
+        .from("sellers")
+        .insert(data)
+        .select()
+        .single();
+      setSellers([...sellers, inserted]);
+    }
     setEditing(null);
     setView("sellers");
   }
 
   async function del(id) {
     if (!confirm("¿Eliminar este seller?")) return;
-    const updated = sellers.filter(s => s.id !== id);
-    setSellers(updated);
-    await saveSellers(updated);
+    await supabase.from("sellers").delete().eq("id", id);
+    setSellers(sellers.filter(s => s.id !== id));
   }
 
   const cells    = [...new Set(sellers.map(s => s.cell).filter(Boolean))];
